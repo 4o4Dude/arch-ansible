@@ -27,8 +27,13 @@ virt-install --name arch-vm --memory 4096 --vcpus 4 \
   --graphics spice,gl.enable=yes,listen=none --channel spicevmc
 ```
 
-> **Accélération 3D obligatoire** : sans elle, Hyprland ne démarre pas dans la VM.
-> Dans virt-manager : *Affichage Spice → OpenGL* coché, *Vidéo Virtio → Accélération 3D* cochée.
+> **Accélération 3D (facultative)** : sans elle, Hyprland marche quand même, rendu par le processeur
+> (`llvmpipe`) : lent, mais suffisant pour tester l'installation.
+> Pour l'activer dans virt-manager : *Affichage Spice → OpenGL* coché **et** *Écoute : Aucune*
+> (sinon « SPICE GL support is local-only »), *Vidéo Virtio → Accélération 3D* cochée.
+> ⚠️ Avec une carte **NVIDIA** (pilote propriétaire) et libvirt « système » (Ubuntu/Zorin), le démarrage échoue
+> souvent sur `eglInitialize failed` (AppArmor + droits de `libvirt-qemu` sur `/dev/nvidia*`) : décocher
+> OpenGL et l'accélération 3D. Essayé et abandonné sur le PC principal (RTX 4060, Zorin 17).
 
 ## 2. Installer une Arch de base dans la VM
 
