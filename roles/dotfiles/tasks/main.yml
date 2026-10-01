@@ -69,7 +69,8 @@
               fi
           done
       done
-      stow -v -d "$PWD" -t "$HOME" "${!PAQUETS[@]}" 2>&1
+      # mimeapps.list n'est jamais lié (les programmes le réécrivent) : copié juste après
+      stow -v --ignore='mimeapps\.list' -d "$PWD" -t "$HOME" "${!PAQUETS[@]}" 2>&1
   register: stow
   changed_when: "'LINK:' in stow.stdout or 'MIS DE CÔTÉ' in stow.stdout"
 
@@ -86,11 +87,13 @@
     dest: "{{ maison }}/.config/hypr/machine.lua"
     mode: "0644"
 
-# mimeapps.list doit être une vraie copie : les programmes le réécrivent (un lien serait cassé)
+# mimeapps.list : vraie copie (les programmes le réécrivent), seulement s'il manque ou si c'est un lien
 - name: Applications par défaut (mimeapps.list copié, pas lié)
   ansible.builtin.shell: |
     f="$HOME/.config/mimeapps.list"
-    if [ -L "$f" ]; then cp --remove-destination "$(readlink -f "$f")" "$f" && echo COPIE; fi
+    if [ ! -e "$f" ] || [ -L "$f" ]; then
+        cp --remove-destination "{{ dotfiles_distant }}/xdg/.config/mimeapps.list" "$f" && echo COPIE
+    fi
   register: mimeapps
   changed_when: "'COPIE' in mimeapps.stdout"
 
