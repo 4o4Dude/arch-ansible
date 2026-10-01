@@ -7,5 +7,5 @@ all:
     vm:
       hosts:
         arch-vm:
-          ansible_host: 192.168.122.50   # ← à remplacer par l'adresse de ta VM
+          ansible_host: 192.168.122.164   # ← à remplacer par l'adresse de ta VM
       # réglages propres aux VM : group_vars/vm.yml

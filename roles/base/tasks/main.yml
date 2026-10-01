@@ -10,15 +10,6 @@
     backup: true
   become: true
 
-- name: Réglages des miroirs (reflector) depuis les dotfiles
-  ansible.builtin.copy:
-    src: "{{ dotfiles_local }}/systeme/etc/xdg/reflector/reflector.conf"
-    dest: /etc/xdg/reflector/reflector.conf
-    owner: root
-    group: root
-    mode: "0644"
-  become: true
-
 - name: Mise à jour complète du système
   community.general.pacman:
     update_cache: true
