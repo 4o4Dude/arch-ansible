@@ -23,6 +23,31 @@
     shell: /usr/bin/zsh
   become: true
 
+# Dossiers personnels dans la langue voulue. À faire AVANT stow, et en forçant la langue :
+# une session SSH est souvent en langue « C », ce qui donnerait Desktop, Downloads, Pictures…
+- name: Dossiers personnels en français (Bureau, Téléchargements, Images…)
+  ansible.builtin.command: xdg-user-dirs-update --force
+  environment:
+    LANG: "{{ langue }}"
+    LC_ALL: "{{ langue }}"
+  changed_when: false
+
+# Si une installation précédente les a créés en anglais : contenu déplacé, dossier anglais retiré
+- name: Anciens dossiers en anglais fusionnés dans les dossiers français
+  ansible.builtin.shell: |
+    cd "$HOME"
+    for p in Desktop:Bureau Downloads:Téléchargements Templates:Modèles Music:Musique \
+             Pictures:Images Videos:Vidéos Projects:Projets; do
+        en=${p%%:*}; fr=${p##*:}
+        [ -d "$en" ] && [ ! -L "$en" ] || continue
+        mkdir -p "$fr"
+        find "$en" -mindepth 1 -maxdepth 1 -exec mv -n -t "$fr" {} +
+        rmdir "$en" && echo "FUSION $en → $fr"
+    done
+  register: fusion
+  changed_when: "'FUSION' in fusion.stdout"
+  when: langue is match('fr')
+
 # Ce qui existe déjà (config par défaut) est mis de côté, pas supprimé ; puis liens stow.
 - name: Liens stow vers les dotfiles
   ansible.builtin.shell:
@@ -63,6 +88,3 @@
     state: absent
   when: not sauvegarde_auto
 
-- name: Dossiers personnels (Documents, Images…)
-  ansible.builtin.command: xdg-user-dirs-update
-  changed_when: false

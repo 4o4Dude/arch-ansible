@@ -1,5 +1,7 @@
 # Machines à installer.
 # Adresse de la VM (sur la machine principale) : virsh domifaddr arch-vm
+# Depuis un autre PC, en passant par l'hôte (rebond SSH, voir ~/.ssh/config) :
+#   ansible-playbook site.yml -K -e ansible_host=arch-vm
 all:
   vars:
     ansible_user: dark

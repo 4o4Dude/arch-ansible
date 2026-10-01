@@ -9,6 +9,9 @@ maison: "/home/{{ utilisateur }}"
 dotfiles_local: "{{ lookup('env', 'HOME') }}/dotfiles"
 dotfiles_distant: "{{ maison }}/dotfiles"
 
+# Langue des dossiers personnels (Bureau, Téléchargements, Images…)
+langue: fr_FR.UTF-8
+
 # Machine virtuelle ? (true pour le groupe « vm » : voir group_vars/vm.yml)
 machine_virtuelle: false
 

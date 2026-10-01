@@ -31,10 +31,36 @@
     creates: /usr/share/sddm/themes/fond-ecran/Main.qml
   become: true
 
+# L'installation ci-dessus n'a lieu qu'une fois : le script de recopie est mis à jour à chaque passage
+- name: Service de l'écran de connexion à jour
+  ansible.builtin.copy:
+    src: "{{ dotfiles_local }}/systeme/ecran-connexion/ecran-connexion-sync"
+    dest: /usr/local/bin/ecran-connexion-sync
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+
+# Démarrage avec GRUB (pas d'image unifiée) : une ancienne version du service en créait une inutile (30 Mo)
+- name: Le démarrage utilise-t-il une image unifiée (UKI) ?
+  ansible.builtin.command: grep -q '^default_uki=' /etc/mkinitcpio.d/linux.preset
+  register: uki
+  changed_when: false
+  failed_when: false
+
+- name: Image de démarrage inutile retirée
+  ansible.builtin.file:
+    path: /boot/EFI/Linux/arch-linux.efi
+    state: absent
+  become: true
+  when: uki.rc != 0
+
 # gsettings a besoin d'une session D-Bus : dbus-run-session en crée une le temps de la commande
-- name: Réglages des applis (police système, Mousepad)
+- name: Réglages des applis (thème sombre, polices, Mousepad)
   ansible.builtin.command: dbus-run-session gsettings set {{ item }}
   loop:
+    - org.gnome.desktop.interface color-scheme 'prefer-dark'
+    - org.gnome.desktop.interface font-name 'Rubik 11'
     - org.gnome.desktop.interface monospace-font-name 'JetBrainsMono Nerd Font 11'
     - org.xfce.mousepad.preferences.view use-default-monospace-font true
     - org.xfce.mousepad.preferences.view color-scheme 'fond-ecran'
