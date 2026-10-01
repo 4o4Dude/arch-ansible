@@ -1,0 +1,43 @@
+# Dernières touches : couleurs, icônes des dossiers, écran de connexion, réglages des applis.
+
+- name: Fond d'écran choisi dans les dotfiles (hyprpaper.conf)
+  ansible.builtin.shell: sed -n 's/^\s*path\s*=\s*//p' {{ maison }}/.config/hypr/hyprpaper.conf | head -1
+  register: fond
+  changed_when: false
+
+# Génère ce qui n'est pas dans le dépôt (thème Mousepad, fichiers de l'écran de connexion…).
+# Certains « post_hooks » (recharger Hyprland, kitty…) échouent sans bureau lancé : sans gravité.
+- name: Couleurs du système depuis le fond d'écran (matugen)
+  ansible.builtin.command:
+    cmd: matugen image {{ fond.stdout }} -m dark -q
+    creates: "{{ maison }}/.local/share/gtksourceview-4/styles/fond-ecran.xml"
+  when: fond.stdout | length > 0
+  failed_when: false
+
+- name: Dossiers aux couleurs du thème (Papirus)
+  ansible.builtin.command:
+    cmd: "{{ maison }}/.config/hypr/scripts/couleur-dossiers.sh"
+    creates: "{{ maison }}/.local/share/icons/Papirus-Dossiers"
+  failed_when: false
+
+- name: Fond flouté et logo pour l'écran de connexion
+  ansible.builtin.command:
+    cmd: "{{ maison }}/.config/hypr/scripts/ecran-connexion.sh"
+    creates: "{{ maison }}/.local/state/ecran-connexion/fond.jpg"
+
+- name: Écran de connexion « fond-ecran » + mise à jour automatique
+  ansible.builtin.command:
+    cmd: bash {{ dotfiles_distant }}/systeme/ecran-connexion/installer.sh {{ utilisateur }}
+    creates: /usr/share/sddm/themes/fond-ecran/Main.qml
+  become: true
+
+# gsettings a besoin d'une session D-Bus : dbus-run-session en crée une le temps de la commande
+- name: Réglages des applis (police système, Mousepad)
+  ansible.builtin.command: dbus-run-session gsettings set {{ item }}
+  loop:
+    - org.gnome.desktop.interface monospace-font-name 'JetBrainsMono Nerd Font 11'
+    - org.xfce.mousepad.preferences.view use-default-monospace-font true
+    - org.xfce.mousepad.preferences.view color-scheme 'fond-ecran'
+    - org.xfce.mousepad.preferences.view highlight-current-line true
+    - org.xfce.mousepad.preferences.view match-braces true
+  changed_when: false

@@ -1,0 +1,29 @@
+# Fichiers système sauvegardés dans dotfiles/systeme/etc (écran de connexion, earlyoom, mDNS…)
+
+- name: Fichiers /etc depuis les dotfiles
+  ansible.builtin.copy:
+    src: "{{ dotfiles_local }}/systeme/etc/"
+    dest: /etc/
+    owner: root
+    group: root
+    mode: u=rwX,go=rX
+    directory_mode: "0755"
+    backup: true
+  become: true
+
+- name: Étoiles quand tu tapes ton mot de passe sudo
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/10-points
+    content: "Defaults pwfeedback\n"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: visudo -cf %s
+  become: true
+
+- name: Groupes utiles pour l'utilisateur (vidéo, son, imprimantes…)
+  ansible.builtin.user:
+    name: "{{ utilisateur }}"
+    groups: [wheel, video, input]
+    append: true
+  become: true

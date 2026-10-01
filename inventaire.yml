@@ -1,0 +1,11 @@
+# Machines à installer.
+# Adresse de la VM (sur la machine principale) : virsh domifaddr arch-vm
+all:
+  vars:
+    ansible_user: dark
+  children:
+    vm:
+      hosts:
+        arch-vm:
+          ansible_host: 192.168.122.50   # ← à remplacer par l'adresse de ta VM
+      # réglages propres aux VM : group_vars/vm.yml

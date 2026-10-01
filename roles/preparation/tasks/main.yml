@@ -1,0 +1,14 @@
+# Une Arch de base n'a pas Python : Ansible en a besoin pour presque tout.
+# « raw » envoie une simple commande SSH, sans Python.
+- name: Python et rsync présents sur la machine
+  ansible.builtin.raw: |
+    manque=""
+    command -v python3 >/dev/null || manque="$manque python"
+    command -v rsync >/dev/null || manque="$manque rsync"
+    if [ -n "$manque" ]; then pacman -Sy --noconfirm --needed $manque && echo INSTALLE; fi
+  become: true
+  register: preparation
+  changed_when: "'INSTALLE' in preparation.stdout"
+
+- name: Lecture des informations de la machine
+  ansible.builtin.setup:

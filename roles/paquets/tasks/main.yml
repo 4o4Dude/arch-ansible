@@ -1,0 +1,68 @@
+# Paquets officiels puis AUR, lus dans dotfiles/paquets/*.txt (même liste que restaurer.sh).
+
+- name: Lecture des listes de paquets des dotfiles
+  ansible.builtin.set_fact:
+    liste_officiels: "{{ lookup('file', dotfiles_local + '/paquets/officiels.txt').splitlines() | select | list }}"
+    liste_aur: "{{ lookup('file', dotfiles_local + '/paquets/aur.txt').splitlines() | select | list }}"
+    exclus: "{{ paquets_exclus + (paquets_exclus_vm if machine_virtuelle else []) }}"
+
+- name: Paquets disponibles dans les dépôts
+  ansible.builtin.command: pacman -Slq
+  register: depots
+  changed_when: false
+
+# Un paquet qui aurait disparu des dépôts ne bloque pas toute l'installation
+- name: Calcul des paquets officiels à installer
+  ansible.builtin.set_fact:
+    a_installer: >-
+      {{ (liste_officiels | difference(exclus) | intersect(depots.stdout_lines))
+         + (paquets_vm if machine_virtuelle else []) }}
+    introuvables: "{{ liste_officiels | difference(exclus) | difference(depots.stdout_lines) }}"
+
+- name: Paquets introuvables dans les dépôts (ignorés)
+  ansible.builtin.debug:
+    msg: "{{ introuvables }}"
+  when: introuvables | length > 0
+
+- name: Installation des paquets officiels ({{ a_installer | length }})
+  community.general.pacman:
+    name: "{{ a_installer }}"
+    state: present
+  become: true
+
+# ─── AUR ───
+- name: Paquets AUR déjà installés
+  ansible.builtin.command: pacman -Qqm
+  register: deja_aur
+  changed_when: false
+
+- name: Calcul des paquets AUR manquants
+  ansible.builtin.set_fact:
+    aur_manquants: >-
+      {{ liste_aur | reject('match', '^yay') | difference(exclus) | difference(deja_aur.stdout_lines) | list }}
+
+# yay doit tourner en utilisateur mais appelle « sudo pacman » : on l'autorise sans mot de passe
+# le temps de l'installation seulement (le fichier est supprimé juste après, même en cas d'erreur).
+- name: Installation des paquets AUR
+  when: aur_manquants | length > 0
+  block:
+    - name: Autorisation temporaire de pacman sans mot de passe
+      ansible.builtin.copy:
+        dest: /etc/sudoers.d/99-ansible-aur
+        content: "{{ utilisateur }} ALL=(root) NOPASSWD: /usr/bin/pacman\n"
+        mode: "0440"
+        validate: visudo -cf %s
+      become: true
+
+    - name: Installation avec yay ({{ aur_manquants | length }} paquets, peut être long)
+      ansible.builtin.command:
+        cmd: yay -S --needed --noconfirm --answerdiff None --answerclean None --removemake {{ aur_manquants | join(' ') }}
+      become: true
+      become_user: "{{ utilisateur }}"
+      changed_when: true
+  always:
+    - name: Retrait de l'autorisation temporaire
+      ansible.builtin.file:
+        path: /etc/sudoers.d/99-ansible-aur
+        state: absent
+      become: true

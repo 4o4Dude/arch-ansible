@@ -1,0 +1,68 @@
+# Envoie le dépôt dotfiles dans la machine (pas besoin d'accès GitHub dedans),
+# installe Oh My Zsh, puis crée les liens avec stow comme restaurer.sh.
+
+- name: Envoi du dépôt dotfiles (rsync)
+  ansible.posix.synchronize:
+    src: "{{ dotfiles_local }}/"
+    dest: "{{ dotfiles_distant }}/"
+    archive: true
+    delete: false
+    # Sur une VM, le lien qui active la sauvegarde quotidienne n'est pas envoyé
+    rsync_opts: "{{ [] if sauvegarde_auto else ['--exclude=systemd/.config/systemd/user/timers.target.wants/'] }}"
+
+- name: Oh My Zsh
+  ansible.builtin.git:
+    repo: https://github.com/ohmyzsh/ohmyzsh.git
+    dest: "{{ maison }}/.oh-my-zsh"
+    depth: 1
+    update: false
+
+- name: zsh comme shell
+  ansible.builtin.user:
+    name: "{{ utilisateur }}"
+    shell: /usr/bin/zsh
+  become: true
+
+# Ce qui existe déjà (config par défaut) est mis de côté, pas supprimé ; puis liens stow.
+- name: Liens stow vers les dotfiles
+  ansible.builtin.shell:
+    executable: /bin/bash
+    chdir: "{{ dotfiles_distant }}"
+    cmd: |
+      set -e
+      source ./paquets-stow.sh
+      backup="$HOME/config-avant-ansible-$(date +%Y%m%d-%H%M)"
+      for pkg in "${!PAQUETS[@]}"; do
+          for chemin in ${PAQUETS[$pkg]}; do
+              # Dossier parent créé d'abord : sinon stow lierait le dossier entier
+              # (ex. ~/Images → dépôt, et les captures finiraient dans dotfiles)
+              mkdir -p "$HOME/$(dirname "$chemin")"
+              if [ -e "$HOME/$chemin" ] && [ ! -L "$HOME/$chemin" ]; then
+                  mkdir -p "$backup/$(dirname "$chemin")"
+                  mv "$HOME/$chemin" "$backup/$chemin"
+                  echo "MIS DE CÔTÉ : $chemin"
+              fi
+          done
+      done
+      stow -v -d "$PWD" -t "$HOME" "${!PAQUETS[@]}" 2>&1
+  register: stow
+  changed_when: "'LINK:' in stow.stdout or 'MIS DE CÔTÉ' in stow.stdout"
+
+# mimeapps.list doit être une vraie copie : les programmes le réécrivent (un lien serait cassé)
+- name: Applications par défaut (mimeapps.list copié, pas lié)
+  ansible.builtin.shell: |
+    f="$HOME/.config/mimeapps.list"
+    if [ -L "$f" ]; then cp --remove-destination "$(readlink -f "$f")" "$f" && echo COPIE; fi
+  register: mimeapps
+  changed_when: "'COPIE' in mimeapps.stdout"
+
+# Le lien d'activation du timer est dans le dépôt : on le retire sur une VM
+- name: Pas de sauvegarde automatique sur GitHub depuis cette machine
+  ansible.builtin.file:
+    path: "{{ dotfiles_distant }}/systemd/.config/systemd/user/timers.target.wants/sauvegarde-config.timer"
+    state: absent
+  when: not sauvegarde_auto
+
+- name: Dossiers personnels (Documents, Images…)
+  ansible.builtin.command: xdg-user-dirs-update
+  changed_when: false

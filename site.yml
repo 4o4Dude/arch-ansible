@@ -1,0 +1,33 @@
+# Installation complète du bureau sur une Arch de base, par SSH.
+#   ansible-playbook site.yml -K                 tout installer (-K = mot de passe sudo de la cible)
+#   ansible-playbook site.yml -K --tags paquets  seulement une partie
+#   ansible-playbook site.yml -K --check --diff  voir ce qui changerait, sans rien toucher
+
+- name: Préparation (Python, rsync)
+  hosts: all
+  gather_facts: false
+  roles:
+    - role: preparation
+      tags: [always]
+
+- name: Installation du bureau
+  hosts: all
+  roles:
+    - role: base
+      tags: [base]
+    - role: paquets
+      tags: [paquets]
+    - role: dotfiles
+      tags: [dotfiles]
+    - role: systeme
+      tags: [systeme]
+    - role: services
+      tags: [services]
+    - role: bureau
+      tags: [bureau]
+
+  post_tasks:
+    - name: Terminé
+      ansible.builtin.debug:
+        msg: "Installation terminée. Redémarre la machine : sudo reboot"
+      tags: [always]

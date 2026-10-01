@@ -1,0 +1,28 @@
+# Active les services listés dans dotfiles/paquets/services-systeme.txt.
+# Ils sont seulement ACTIVÉS (démarrage au prochain boot), pas lancés tout de suite :
+# lancer NetworkManager maintenant pourrait couper la connexion SSH d'Ansible.
+
+- name: Lecture de la liste des services
+  ansible.builtin.set_fact:
+    liste_services: >-
+      {{ lookup('file', dotfiles_local + '/paquets/services-systeme.txt').splitlines()
+         | select | reject('search', '@\.') | difference(services_exclus) | list
+         + (services_vm if machine_virtuelle else []) }}
+
+- name: Services présents sur la machine
+  ansible.builtin.command: systemctl list-unit-files --no-legend --plain
+  register: unites
+  changed_when: false
+
+- name: Activation des services
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+  loop: "{{ liste_services | intersect(unites.stdout_lines | map('split') | map('first') | list) }}"
+  become: true
+
+- name: Démarrage sur le bureau graphique (écran de connexion)
+  ansible.builtin.command: systemctl set-default graphical.target
+  register: cible
+  changed_when: "'Created symlink' in cible.stderr"
+  become: true
