@@ -12,37 +12,18 @@ dotfiles_distant: "{{ maison }}/dotfiles"
 # Langue des dossiers personnels (Bureau, Téléchargements, Images…)
 langue: fr_FR.UTF-8
 
-# Machine virtuelle ? (true pour le groupe « vm » : voir group_vars/vm.yml)
-machine_virtuelle: false
-
 # Paquets jamais installés
 paquets_exclus:
   - yay-bin-debug
 
-# Paquets propres au matériel du PC Qilive (Intel, son, capteurs) : inutiles dans une VM
-paquets_exclus_vm:
-  - intel-ucode
-  - intel-media-driver
-  - libva-intel-driver
-  - vulkan-intel
-  - sof-firmware
-  - thermald
-
-# Paquets ajoutés dans une VM (presse-papier partagé, arrêt propre, pilotes graphiques)
-paquets_vm:
-  - qemu-guest-agent
-  - spice-vdagent
-  - mesa
+# Les paquets propres au matériel (microcode, pilotes Intel/AMD/NVIDIA, outils de VM…) sont choisis
+# automatiquement par dotfiles/materiel/materiel.sh (rôle « materiel »).
 
 # Services jamais activés par Ansible
 #  (ecran-connexion.path est installé et activé par le rôle « bureau »)
 services_exclus:
   - ecran-connexion.path
-  - thermald.service
-
-services_vm:
-  - qemu-guest-agent.service
 
 # Sauvegarde quotidienne sur GitHub (sauvegarder.sh) : seulement sur une vraie machine.
 # Dans une VM, elle enregistrerait la liste des paquets de la VM dans ton dépôt !
-sauvegarde_auto: "{{ not machine_virtuelle }}"
+# (calculée par le rôle « materiel » : désactivée si une VM est détectée)

@@ -1,14 +1,15 @@
 # Une Arch de base n'a pas Python : Ansible en a besoin pour presque tout.
-# « raw » envoie une simple commande SSH, sans Python.
-- name: Python et rsync présents sur la machine
+# « raw » envoie une simple commande SSH, sans Python. sudo n'est utilisé que s'il manque quelque chose.
+- name: Python et rsync présents ?
   ansible.builtin.raw: |
-    manque=""
-    command -v python3 >/dev/null || manque="$manque python"
-    command -v rsync >/dev/null || manque="$manque rsync"
-    if [ -n "$manque" ]; then pacman -Sy --noconfirm --needed $manque && echo INSTALLE; fi
+    for p in python3:python rsync:rsync; do command -v ${p%%:*} >/dev/null || printf '%s ' ${p##*:}; done
+  register: manquants
+  changed_when: false
+
+- name: Installation de Python et rsync
+  ansible.builtin.raw: pacman -Sy --noconfirm --needed {{ manquants.stdout | trim }}
   become: true
-  register: preparation
-  changed_when: "'INSTALLE' in preparation.stdout"
+  when: manquants.stdout | trim | length > 0
 
 - name: Lecture des informations de la machine
   ansible.builtin.setup:

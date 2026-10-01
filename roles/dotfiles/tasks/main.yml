@@ -73,6 +73,19 @@
   register: stow
   changed_when: "'LINK:' in stow.stdout or 'MIS DE CÔTÉ' in stow.stdout"
 
+# Réglages Hyprland propres au matériel (ex. NVIDIA) : fichier local, absent du dépôt
+- name: Réglages Hyprland du matériel détecté
+  ansible.builtin.script:
+    cmd: "{{ dotfiles_local }}/materiel/materiel.sh hyprland"
+  register: hyprland_machine
+  changed_when: false
+
+- name: Fichier machine.lua
+  ansible.builtin.copy:
+    content: "{{ hyprland_machine.stdout }}"
+    dest: "{{ maison }}/.config/hypr/machine.lua"
+    mode: "0644"
+
 # mimeapps.list doit être une vraie copie : les programmes le réécrivent (un lien serait cassé)
 - name: Applications par défaut (mimeapps.list copié, pas lié)
   ansible.builtin.shell: |

@@ -27,3 +27,11 @@
     groups: [wheel, video, input]
     append: true
   become: true
+
+# Pilote NVIDIA au démarrage, veille NVIDIA, thermald (Intel), outils de VM… selon le matériel détecté
+- name: Réglages système propres au matériel
+  ansible.builtin.script:
+    cmd: "{{ dotfiles_local }}/materiel/materiel.sh systeme"
+  become: true
+  register: materiel_systeme
+  changed_when: "'CHANGE' in materiel_systeme.stdout"

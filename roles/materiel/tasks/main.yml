@@ -1,0 +1,32 @@
+# Détecte le matériel de la cible avec dotfiles/materiel/materiel.sh (le même script que restaurer.sh)
+
+- name: Détection du matériel
+  ansible.builtin.script:
+    cmd: "{{ dotfiles_local }}/materiel/materiel.sh"
+  register: detection
+  changed_when: false
+
+- name: Paquets propres à ce matériel
+  ansible.builtin.script:
+    cmd: "{{ dotfiles_local }}/materiel/materiel.sh paquets"
+  register: paquets_detectes
+  changed_when: false
+
+- name: Mémorisation de la détection
+  ansible.builtin.set_fact:
+    materiel: "{{ dict(detection.stdout_lines | select('search', '=') | map('split', '=', 1)) }}"
+    paquets_materiel: "{{ paquets_detectes.stdout_lines | select | list }}"
+    # Pas de sauvegarde quotidienne vers GitHub depuis une VM (elle y pousserait SA liste de paquets)
+    sauvegarde_auto: "{{ detection.stdout is search('virt=none') }}"
+
+- name: Matériel détecté
+  ansible.builtin.debug:
+    msg:
+      - "Processeur : {{ materiel.cpu }} · Graphique : {{ materiel.gpu }} (NVIDIA : {{ materiel.nvidia }})"
+      - "Machine virtuelle : {{ materiel.virt }} · Portable : {{ materiel.portable }}"
+      - "Paquets matériels : {{ paquets_materiel | join(' ') }}"
+
+- name: Avertissement carte NVIDIA ancienne
+  ansible.builtin.debug:
+    msg: "Carte NVIDIA antérieure aux RTX/GTX 16xx : pas de pilote propriétaire dans les dépôts, le pilote libre (nouveau) est utilisé."
+  when: materiel.nvidia == 'ancienne'

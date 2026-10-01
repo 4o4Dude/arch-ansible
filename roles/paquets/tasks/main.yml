@@ -4,7 +4,7 @@
   ansible.builtin.set_fact:
     liste_officiels: "{{ lookup('file', dotfiles_local + '/paquets/officiels.txt').splitlines() | select | list }}"
     liste_aur: "{{ lookup('file', dotfiles_local + '/paquets/aur.txt').splitlines() | select | list }}"
-    exclus: "{{ paquets_exclus + (paquets_exclus_vm if machine_virtuelle else []) }}"
+    exclus: "{{ paquets_exclus }}"
 
 - name: Paquets disponibles dans les dépôts
   ansible.builtin.command: pacman -Slq
@@ -12,11 +12,12 @@
   changed_when: false
 
 # Un paquet qui aurait disparu des dépôts ne bloque pas toute l'installation
+# Liste commune + paquets propres au matériel détecté (rôle « materiel »)
 - name: Calcul des paquets officiels à installer
   ansible.builtin.set_fact:
     a_installer: >-
       {{ (liste_officiels | difference(exclus) | intersect(depots.stdout_lines))
-         + (paquets_vm if machine_virtuelle else []) }}
+         + paquets_materiel }}
     introuvables: "{{ liste_officiels | difference(exclus) | difference(depots.stdout_lines) }}"
 
 - name: Paquets introuvables dans les dépôts (ignorés)

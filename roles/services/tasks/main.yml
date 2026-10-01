@@ -6,8 +6,7 @@
   ansible.builtin.set_fact:
     liste_services: >-
       {{ lookup('file', dotfiles_local + '/paquets/services-systeme.txt').splitlines()
-         | select | reject('search', '@\.') | difference(services_exclus) | list
-         + (services_vm if machine_virtuelle else []) }}
+         | select | reject('search', '@\.') | difference(services_exclus) | list }}
 
 - name: Services présents sur la machine
   ansible.builtin.command: systemctl list-unit-files --no-legend --plain

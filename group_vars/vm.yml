@@ -1,2 +1,0 @@
-# Réglages du groupe « vm » (inventaire.yml) : prioritaires sur group_vars/all.yml
-machine_virtuelle: true
