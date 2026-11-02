@@ -97,6 +97,18 @@
   register: mimeapps
   changed_when: "'COPIE' in mimeapps.stdout"
 
+# Barre d'état de Claude Code : ajoutée à settings.json (vrai fichier, Claude Code le réécrit)
+- name: Barre d'état de Claude Code dans settings.json
+  ansible.builtin.shell: |
+    f="$HOME/.claude/settings.json"
+    cmd='bash ~/.claude/statusline-command.sh'
+    [ -f "$f" ] || echo '{}' > "$f"
+    if ! jq -e --arg cmd "$cmd" '.statusLine.command == $cmd' "$f" > /dev/null; then
+        jq --arg cmd "$cmd" '.statusLine = {"type": "command", "command": $cmd}' "$f" > "$f.tmp" && mv "$f.tmp" "$f" && echo AJOUT
+    fi
+  register: claude_barre
+  changed_when: "'AJOUT' in claude_barre.stdout"
+
 # Le lien d'activation du timer est dans le dépôt : on le retire sur une VM
 - name: Pas de sauvegarde automatique sur GitHub depuis cette machine
   ansible.builtin.file:
