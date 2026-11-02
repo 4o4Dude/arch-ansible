@@ -1,0 +1,108 @@
+# Docker rootless : le démon tourne avec les droits de l'utilisateur, pas ceux de root.
+# Les paquets (docker, docker-rootless-extras) viennent des listes des dotfiles (rôle « paquets »).
+
+- name: Docker rootless installé ?
+  ansible.builtin.stat:
+    path: /usr/bin/dockerd-rootless.sh
+  register: docker_rootless
+
+# En --check sur une machine neuve, le paquet n'est pas encore là : ce n'est pas une erreur
+- name: Le paquet docker-rootless-extras doit être installé
+  ansible.builtin.assert:
+    that: docker_rootless.stat.exists
+    fail_msg: "docker-rootless-extras manque : il doit être dans dotfiles/paquets/aur.txt (lancer aussi --tags paquets)."
+  when: not ansible_check_mode
+
+- name: Configuration de Docker rootless
+  when: docker_rootless.stat.exists
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ ansible_facts['user_uid'] }}"
+  block:
+    - name: Plages d'identifiants de l'utilisateur
+      ansible.builtin.command: grep -q "^{{ utilisateur }}:" {{ item }}
+      loop:
+        - /etc/subuid
+        - /etc/subgid
+      register: docker_plages
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Les plages d'identifiants doivent exister
+      ansible.builtin.assert:
+        that: docker_plages.results | map(attribute='rc') | max == 0
+        fail_msg: "Plage manquante pour {{ utilisateur }} dans /etc/subuid ou /etc/subgid."
+
+    - name: Docker système arrêté et désactivé
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        enabled: false
+        state: stopped
+      loop:
+        - docker.socket
+        - docker.service
+      become: true
+
+    - name: Membres du groupe docker
+      ansible.builtin.getent:
+        database: group
+        key: docker
+        fail_key: false
+
+    # Ce groupe donne l'équivalent des droits root : il ne sert plus en rootless
+    - name: Utilisateur retiré du groupe docker
+      ansible.builtin.command: gpasswd -d {{ utilisateur }} docker
+      when: utilisateur in ((ansible_facts['getent_group']['docker'] | default(none, true) or ['', '', ''])[2] | split(','))
+      changed_when: true
+      become: true
+
+    - name: Docker de l'utilisateur activé
+      ansible.builtin.systemd_service:
+        name: docker.socket
+        scope: user
+        enabled: true
+        state: started
+
+    - name: Contexte rootless existant ?
+      ansible.builtin.command: docker context inspect rootless
+      register: docker_contexte
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Création du contexte rootless
+      ansible.builtin.command:
+        argv:
+          - docker
+          - context
+          - create
+          - rootless
+          - --description
+          - Rootless Docker
+          - --docker
+          - "host=unix:///run/user/{{ ansible_facts['user_uid'] }}/docker.sock"
+      when: docker_contexte.rc != 0
+      changed_when: true
+
+    - name: Contexte actuel
+      ansible.builtin.command: docker context show
+      register: docker_contexte_actuel
+      changed_when: false
+      check_mode: false
+
+    - name: Contexte rootless utilisé par défaut
+      ansible.builtin.command: docker context use rootless
+      when: docker_contexte_actuel.stdout != 'rootless'
+      changed_when: true
+
+    - name: Vérification du mode rootless
+      ansible.builtin.command: docker --context rootless info --format {% raw %}'{{json .SecurityOptions}}'{% endraw %}
+      register: docker_securite
+      changed_when: false
+      failed_when: "'rootless' not in docker_securite.stdout"
+      when: not ansible_check_mode
+
+    - name: Test avec un conteneur
+      ansible.builtin.command: docker --context rootless run --rm hello-world
+      changed_when: false
+      when: not ansible_check_mode

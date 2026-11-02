@@ -25,6 +25,8 @@
       tags: [systeme]
     - role: services
       tags: [services]
+    - role: docker
+      tags: [docker]
     - role: bureau
       tags: [bureau]
 

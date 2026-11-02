@@ -9,7 +9,7 @@ demander avant de changer son usage, tester avant de dire « fini »).
   Listes `paquets/*.txt`, `paquets-stow.sh`, `systeme/`, scripts : on les **lit**, on ne les recopie pas ici.
   Si `restaurer.sh` change, refléter le changement dans les rôles (et inversement).
 - Rôles : preparation (raw : python, rsync ; sudo seulement s'il manque quelque chose) → base → **materiel**
-  → paquets → dotfiles → systeme → services → bureau.
+  → paquets → dotfiles → systeme → services → docker → bureau.
 - **Matériel détecté, jamais écrit à la main** : `dotfiles/materiel/materiel.sh` (lancé sur la cible par le
   module `script`, même script que `restaurer.sh`). Modes : (rien) détection clé=valeur · `paquets` · `tous` ·
   `hyprland` (→ `~/.config/hypr/machine.lua`, hors dépôt) · `systeme` (root : NVIDIA modeset/early KMS/veille,
@@ -24,6 +24,7 @@ demander avant de changer son usage, tester avant de dire « fini »).
 - PC principal (Lenovo LOQ 15ARP9, Ryzen 7435HS **sans iGPU**, RTX 4060, Wi-Fi MT7921) : ESP de **96 Mo**
   partagée avec Windows → GRUB (pas d'UKI) ; Secure Boot à désactiver ; Arch remplace Zorin, Windows gardé.
 - Services : seulement **activés** (pas démarrés) pour ne pas couper le SSH en cours (NetworkManager).
+- Docker **rootless** (rôle `docker`) : docker système désactivé, utilisateur retiré du groupe `docker`, `docker.socket` utilisateur, contexte `rootless`. Paquets lus dans les listes des dotfiles.
 - AUR : sudoers temporaire `99-ansible-aur` retiré dans un `always:`.
 - Dossiers personnels : `xdg-user-dirs-update --force` avec `LANG={{ langue }}` **avant stow** (une session
   SSH est en « C » → Desktop/Downloads…) ; une tâche fusionne les anciens dossiers anglais dans les français.
